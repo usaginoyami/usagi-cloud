@@ -244,15 +244,29 @@ class CloudViewModel(app: Application) : AndroidViewModel(app) {
                     val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if (c.moveToFirst() && i >= 0) c.getString(i) else null
                 } ?: "arquivo_${System.currentTimeMillis()}"
-                val tmpDir = File(ctx.cacheDir, "upload").apply { mkdirs() }
-                val tmp = File(tmpDir, name)
-                ctx.contentResolver.openInputStream(uri)!!.use { input ->
-                    tmp.outputStream().use { input.copyTo(it) }
+
+                // Nunca use o nome fornecido pelo provedor como caminho. Isola cada upload
+                // em um diretório aleatório e remove componentes de caminho do nome remoto.
+                val safeName = name.substringAfterLast('/').substringAfterLast('\\')
+                    .replace("\u0000", "")
+                    .takeIf { it.isNotBlank() && it != "." && it != ".." }
+                    ?: "arquivo_${System.currentTimeMillis()}"
+                val uploadDir = File(ctx.cacheDir, "upload/${UUID.randomUUID()}").apply { mkdirs() }
+                val tmp = File(uploadDir, safeName)
+                try {
+                    ctx.contentResolver.openInputStream(uri)!!.use { input ->
+                        tmp.outputStream().use { input.copyTo(it) }
+                    }
+                } catch (e: Exception) {
+                    uploadDir.deleteRecursively()
+                    throw e
                 }
-                val dst = if (s.path.isEmpty()) name else "${s.path}/$name"
-                TransferManager.enqueue(name, "Enviando", RcloneApi.uploadRequest(tmpDir.absolutePath, name, s.account, dst)) { ok ->
+
+                val dst = if (s.path.isEmpty()) safeName else "${s.path}/$safeName"
+                TransferManager.enqueue(safeName, "Enviando", RcloneApi.uploadRequest(uploadDir.absolutePath, safeName, s.account, dst)) { ok ->
                     tmp.delete()
-                    message = if (ok) "Enviado: $name" else "Falha ao enviar $name"
+                    uploadDir.delete()
+                    message = if (ok) "Enviado: $safeName" else "Falha ao enviar $safeName"
                     reload()
                 }
             }
