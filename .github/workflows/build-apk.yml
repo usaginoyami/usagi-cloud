@@ -44,6 +44,7 @@ jobs:
 
       - name: Preparar keystore de produção
         id: signing
+        if: github.event_name != 'pull_request'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
