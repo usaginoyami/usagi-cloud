@@ -18,7 +18,7 @@ android {
         buildConfigField("String", "APP_BUILD", "\"${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}\"")
     }
 
-    // Assinatura fixa (vem dos segredos do GitHub). Sem ela, o build usa a chave de debug padrão.
+    // A variante release só recebe assinatura quando a keystore privada é configurada.
     val ksFile = System.getenv("KEYSTORE_FILE")
     val hasKey = !ksFile.isNullOrBlank() && file(ksFile).exists()
     if (hasKey) {
